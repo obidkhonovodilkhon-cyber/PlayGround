@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Grapple Bird</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#101c31;font-family:system-ui,-apple-system,sans-serif;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;color:white}
+#score{position:absolute;top:clamp(18px,4vh,42px);left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(38px,7vh,72px);line-height:1;text-shadow:0 4px 0 #13243d,0 7px 18px #0a1020;opacity:.95}
+#topbar{position:absolute;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#dceaff}
+.pill{background:#142b48cc;border:1px solid #ffffff22;border-radius:999px;padding:8px 12px;backdrop-filter:blur(8px)}
+#grappleFill{position:absolute;left:18px;bottom:18px;width:150px;height:8px;border-radius:99px;background:#142b48cc;border:1px solid #ffffff22;overflow:hidden}
+#grappleFill i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffcf69,#fff0a1);box-shadow:0 0 12px #ffc95a}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:linear-gradient(180deg,#10284622,#07101b55);transition:.25s}
+#overlay.hidden{opacity:0;pointer-events:none}.card{text-align:center;color:white;width:min(430px,calc(100% - 40px));transform:translateY(-2vh)}
+.eyebrow{font-size:12px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:#ffdc76;margin-bottom:12px}
+h1{margin:0;font-size:clamp(42px,8vh,78px);line-height:.88;letter-spacing:-.055em;text-shadow:0 7px 0 #163252}.accent{color:#ffcf69}
+.sub{margin:18px auto 22px;color:#dce7f4;font-weight:700;font-size:clamp(13px,2vh,16px)}
+button{border:0;border-radius:999px;padding:15px 24px;color:#10233a;font-weight:950;font-size:15px;background:#ffcf69;box-shadow:0 7px 0 #b87c3e,0 12px 28px #07101b66;cursor:pointer}.card button:active{transform:translateY(5px);box-shadow:0 2px 0 #b87c3e}
+.controls{display:flex;justify-content:center;gap:8px;margin-top:18px}.key{border:1px solid #ffffff33;border-radius:8px;background:#ffffff12;padding:7px 10px;color:#dce7f4;font-size:11px;font-weight:800}
+@media(max-width:600px){#topbar{top:10px;left:10px;right:10px}.pill{padding:7px 9px}.controls{display:none}#grappleFill{left:12px;bottom:12px;width:110px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="topbar"><div class="pill" id="best">BEST 0</div><div class="pill">GRAPPLE BIRD</div></div><div id="score">0</div><div id="grappleFill"><i></i></div>
+<div id="overlay"><div class="card"><div class="eyebrow">Night Flight</div><h1>GRAPPLE<br><span class="accent">BIRD</span></h1><div class="sub">Flap through the gaps. Hook onto glowing anchors.</div><button id="start">TAP TO FLY</button><div class="controls"><span class="key">SPACE / TAP — FLAP</span><span class="key">HOLD — HOOK</span></div></div></div></div>
+<script>
+const canvas=document.querySelector('#c'),ctx=canvas.getContext('2d'),overlay=document.querySelector('#overlay'),scoreEl=document.querySelector('#score'),bestEl=document.querySelector('#best'),fill=document.querySelector('#grappleFill i');
+let W,H,dpr,playing=false,started=false,score=0,best=+localStorage.getItem('grappleBirdBest'||0)||0,grappleEnergy=100,time=0,last=0,shake=0;
+bestEl.text=`BEST ${best}`;bestEl.textContent=`BEST ${best}`;
+const bird={x:0,y:0,vy:0,r:17,angle:0};let anchors=[],pipes=[];
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!playing&&!started){bird.x=W*.28;bird.y=H*.48}}
+addEventListener('resize',resize);resize();
+function reset(){score=0;scoreEl.textContent='0';bird.x=W*.27;bird.y=H*.48;bird.vy=-2.8;bird.angle=0;pipes=[];anchors=[];grappleEnergy=100;for(let i=0;i<4;i++)spawnPipe(W+.45*W+i*310);playing=true;started=true;overlay.classList.add('hidden')}
+function spawnPipe(x){const gap=Math.max(155,Math.min(210,H*.27));const margin=90;const center=margin+gap/2+Math.random()*Math.max(1,H-margin*2-gap);pipes.push({x,w:66,gap,center,passed:false}) ;anchors.push({x:x+33,y:center+(Math.random()-.5)*gap*.25,r:9,pulse:Math.random()*6})}
+function flap(){if(!playing){reset();return}bird.vy=-7.1;bird.angle=-0.35}
+let grappling=false;
+function setHook(v){grappling=v&&playing&&grappleEnergy>2}
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.prevent;flap()}if(e.code==='KeyE'||e.code==='KeyW')setHook(true)});
+addEventListener('keyup',e=>{if(e.code==='KeyE'||e.code==='KeyW')setHook(false)});
+addEventListener('pointerdown',e=>{e.preventDefault();flap();setHook(true);canvas.setPointerCapture?.(e.pointerId)});
+addEventListener('pointerup',e=>{setHook(false)});
+addEventListener('pointercancel',()=>setHook(false));document.querySelector('#start').addEventListener('pointerdown',e=>e.stopPropagation());document.querySelector('#start').addEventListener('click',reset);
+function circleRect(cx,cy,r,x,y,w,h){const px=Math.max(x,Math.min(cx,x+w)),py=Math.max(y,Math.min(cy,y+h));return (cx-px)**2+(cy-py)**2<r*r}
+function collide(){if(bird.y-bird.r<0||bird.y+bird.r>H-20)return true;for(const p of pipes){if(circleRect(bird.x,bird.y,bird.r-3,p.x,0,p.w,p.center-p.gap/2)||circleRect(bird.x,bird.y,bird.r-3,p.x,p.center+p.gap/2,p.w,H-(p.center+p.gap/2)))return true}return false}
+function die(){if(!playing)return;playing=false;shake=12;if(score>best){best=score;localStorage.setItem('grappleBirdBest',best)}bestEl.textContent=`BEST ${best}`;setTimeout(()=>{document.querySelector('.eyebrow').textContent=`Score ${score}`;document.querySelector('.sub').textContent=score?'You made it through '+score+' gap'+(score===1?'':'s')+'.':'One more flight?';document.querySelector('h1').innerHTML=score>=best&&score>0?'NEW <span class="accent">BEST</span>':'NIGHT <span class="accent">FALLS</span>';document.querySelector('#start').textContent='FLY AGAIN';overlay.classList.remove('hidden')},430)}
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;time+=dt;if(playing){bird.vy+=18.5*dt;bird.y+=bird.vy*60*dt;bird.angle+=((bird.vy>0?.75:-.35)-bird.angle)*10*dt;
+const speed=205;
+let hookAnchor=null,bd=1e9;if(grappling&&grappleEnergy>0){for(const a of anchors){const d=(a.x-bird.x)**2+(a.y-bird.y)**2;if(d<bd){bd=d;hookAnchor=a}}}
+if(hookAnchor&&bd<380*380){const dx=hookAnchor.x-bird.x,dy=hookAnchor.y-bird.y,d=Math.sqrt(dx*dx+dy*dy)||1;bird.vx=(bird.vx||0)*.94+(dx/d)*420*dt;bird.vy+=(dy/d)*420*dt-4*dt;bird.x+=((bird.vx||0)*dt);bird.angle=Math.atan2(dy,dx);bird.vy-=4*dt;grappleEnergy-=24*dt}else grappling=false;if(grappleEnergy<100&&!grappling)grappleEnergy+=13*dt;grappleEnergy=Math.max(0,Math.min(100,grappleEnergy));fill.style.width=grappleEnergy+'%';
+for(const p of pipes){p.x-=speed*dt;if(!p.passed&&p.x+p.w<bird.x){p.passed=true;score++;scoreEl.textContent=score;if(score%5===0)shake=5}}for(const a of anchors)a.x-=speed*dt;
+if(pipes.length&&pipes[0].x< -100)pipes.shift();if(anchors.length&&anchors[0].x< -100)anchors.shift();if(pipes.length&&pipes[pipes.length-1].x<W*.8)spawnPipe(pipes[pipes.length-1].x+310);if(collide())die()}else{bird.y+=Math.sin(time*2)*.12}
+draw();requestAnimationFrame(loop)}
+function cloud(x,y,s,a){ctx.globalAlpha=a;ctx.fillStyle='#f2f5f6';ctx.beginPath();ctx.arc(x,y,s*.45,0,7);ctx.arc(x+s*.42,y-s*.06,s*.32,0,7);ctx.arc(x+s*.78,y+s*.03,s*.38,0,7);ctx.fill();ctx.globalAlpha=1}
+function draw(){ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85}const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#8ed2dc');sky.addColorStop(.55,'#c8e6df');sky.addColorStop(1,'#7baeb6');ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,H+40);
+ctx.fillStyle='#e9e4c8';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(W*.78,H*.15,52,0,7);ctx.fill();ctx.globalAlpha=1;
+cloud((time*4+80)% (W+300)-150,H*.19,90,.25);cloud((time*7+W*.55)%(W+260)-130,H*.29,65,.19);cloud((time*2+W*.8)%(W+280)-140,H*.11,70,.16);
+ctx.fillStyle='#5d8d82';ctx.beginPath();ctx.moveTo(0,H*.8);for(let x=-30;x<W+60;x+=80){ctx.quadraticCurveTo(x+40,H*.73-Math.sin(x*.02+time*.1)*18,x+80,H*.8)}ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ctx.fillStyle='#3f695e';ctx.beginPath();ctx.moveTo(0,H*.87);for(let x=-40;x<W+80;x+=60){ctx.quadraticCurveTo(x+30,H*.78-Math.sin(x*.03)*10,x+60,H*.87)}ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+for(const p of pipes){drawPipe(p)}
+for(const a of anchors)drawAnchor(a);drawBird();ctx.fillStyle='#203e3d';ctx.fillRect(0,H-20,W,20);ctx.fillStyle='#5b8370';ctx.fillRect(0,H-20,W,5);ctx.restore()}
+function drawPipe(p){ctx.fillStyle='#1d5f58';roundRect(p.x,0,p.w,p.center-p.gap/2-12,0);ctx.fill();ctx.fillStyle='#4a9179';ctx.fillRect(p.x+8,0,p.w-16,p.center-p.gap/2-12);ctx.fillStyle='#183f3c';ctx.fillRect(p.x+p.w-10,0,10,p.center-p.gap/2-12);ctx.fillStyle='#1d5f58';roundRect(p.x-7,p.center-p.gap/2-18,p.w+14,18,5);ctx.fill();
+const by=p.center+p.gap/2;ctx.fillStyle='#1d5f58';roundRect(p.x,by+12,p.w,H-by,0);ctx.fill();ctx.fillStyle='#4a9179';ctx.fillRect(p.x+8,by+12,p.w-16,H-by);ctx.fillStyle='#183f3c';ctx.fillRect(p.x+p.w-10,by+12,10,H-by);ctx.fillStyle='#1d5f58';roundRect(p.x-7,by,p.w+14,18,5);ctx.fill()}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawAnchor(a){const pulse=1+Math.sin(time*5+a.pulse)*.12;ctx.save();ctx.translate(a.x,a.y);ctx.strokeStyle='#ffe17b';ctx.fillStyle='#fff7b7';ctx.lineWidth=3;ctx.globalAlpha=.3;ctx.beginPath();ctx.arc(0,0,18*pulse,0,7);ctx.stroke();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(0,0,a.r,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#8da9a1';ctx.beginPath();ctx.arc(0,0,3,0,7);ctx.fill();ctx.restore()}
+function drawBird(){ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(bird.angle);ctx.fillStyle='#d8893d';ctx.beginPath();ctx.ellipse(-2,0,20,16,0,0,7);ctx.fill();ctx.fillStyle='#ffd66d';ctx.beginPath();ctx.ellipse(2,2,17,12,0,0,7);ctx.fill();ctx.fillStyle='#f0a84f';ctx.beginPath();ctx.ellipse(-16,4,12,7,-.25,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(9,-5,7,0,7);ctx.fill();ctx.fillStyle='#1b2a32';ctx.beginPath();ctx.arc(12,-5,3,0,7);ctx.fill();ctx.fillStyle='#ee7057';roundRect(10,3,15,7,3);ctx.fill();ctx.restore();
+if(grappling){let hookAnchor=null,bd=1e9;for(const a of anchors){const d=(a.x-bird.x)**2+(a.y-bird.y)**2;if(d<bd){bd=d;hookAnchor=a}}if(hookAnchor&&bd<380*380){ctx.save();ctx.strokeStyle='#d9ecdf';ctx.lineWidth=2.5;ctx.setLineDash([7,5]);ctx.beginPath();ctx.moveTo(bird.x,bird.y);ctx.lineTo(hookAnchor.x,hookAnchor.y);ctx.stroke();ctx.restore()}}}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
